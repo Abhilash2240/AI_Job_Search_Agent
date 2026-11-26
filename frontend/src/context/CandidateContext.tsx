@@ -133,9 +133,12 @@ export const CandidateProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
     } catch (err) {
       console.warn('Candidate data could not be retrieved:', err);
-      // If the candidate doesn't exist (e.g. purged/deleted invalid document), fall back to primary candidate
+      // If the candidate doesn't exist (e.g. fresh deployment before any resume upload), clear active candidate
       if (candidateId !== 1) {
         setCandidateId(1);
+      } else {
+        setCandidateData(null);
+        setCandidateId(null);
       }
     }
   };

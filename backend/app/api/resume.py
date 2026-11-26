@@ -1,6 +1,8 @@
+import gc
 import hashlib
 import json
 import logging
+import os
 from fastapi import APIRouter, UploadFile, File, HTTPException, Depends, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
@@ -187,8 +189,8 @@ async def upload_resume(
     except Exception as e:
         logger.warning(f"Could not run initial matching for candidate {candidate_id}: {e}")
 
-    # ── Background discovery + full pipeline ─────────────────────────────────
-    if background_tasks:
+    # ── Background discovery + full pipeline (opt-in via env to avoid OOM on 512MB free hosts) ──
+    if background_tasks and os.getenv("AUTO_DISCOVERY_ON_UPLOAD", "false").lower() == "true":
         async def run_discovery_pipeline(cid: int):
             try:
                 from pipeline.orchestrator import pipeline_orchestrator
@@ -205,6 +207,7 @@ async def upload_resume(
 
         background_tasks.add_task(run_discovery_pipeline, candidate_id)
 
+    gc.collect()
     logger.info(f"Processed resume: candidate_id={candidate_id}, status={validation.status}")
 
     return ResumeUploadResponse(

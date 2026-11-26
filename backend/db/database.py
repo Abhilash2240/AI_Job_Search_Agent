@@ -72,6 +72,7 @@ async def init() -> None:
 
         # Auto-seed initial companies & vacancies on fresh cloud deployments (e.g. Render ephemeral instances)
         def seed_initial_jobs(sync_conn):
+            import gc
             import json
             import logging
             logger = logging.getLogger("db.seed")
@@ -85,6 +86,7 @@ async def init() -> None:
                 from models.source import Company
                 from models.canonical_job import CanonicalJob
                 from models.job import Job
+                from models.job_embedding import JobEmbedding
 
                 if sync_conn.execute(text("SELECT COUNT(*) FROM companies;")).scalar() == 0 and seed.get("companies"):
                     sync_conn.execute(Company.__table__.insert(), seed["companies"])
@@ -92,7 +94,11 @@ async def init() -> None:
                     sync_conn.execute(CanonicalJob.__table__.insert(), seed["canonical_jobs"])
                 if sync_conn.execute(text("SELECT COUNT(*) FROM jobs;")).scalar() == 0 and seed.get("jobs"):
                     sync_conn.execute(Job.__table__.insert(), seed["jobs"])
-                logger.info("Seeded initial companies & canonical jobs from seed_data.json")
+                if sync_conn.execute(text("SELECT COUNT(*) FROM job_embeddings;")).scalar() == 0 and seed.get("job_embeddings"):
+                    sync_conn.execute(JobEmbedding.__table__.insert(), seed["job_embeddings"])
+                del seed
+                gc.collect()
+                logger.info("Seeded initial companies, jobs & embeddings from seed_data.json")
             except Exception as exc:
                 logger.warning(f"Initial data seeding skipped or failed: {exc}")
         await conn.run_sync(seed_initial_jobs)
