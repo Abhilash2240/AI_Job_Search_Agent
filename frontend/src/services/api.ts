@@ -9,8 +9,10 @@ import {
   CustomRolePayload,
 } from '../types/api';
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL as string) || '/api';
+
 const apiClient = axios.create({
-  baseURL: '/api',
+  baseURL: API_BASE_URL,
   headers: {
     'Content-Type': 'application/json',
   },

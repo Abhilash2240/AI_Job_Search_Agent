@@ -4,7 +4,6 @@ echo ===========================================================================
 echo Starting AI Job Search Agent Frontend Development Server
 echo ==============================================================================
 
-cd frontend
+cd /d "%~dp0frontend"
 npm run dev
 pause
-

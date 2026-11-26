@@ -70,6 +70,23 @@ async def init() -> None:
                 pass
         await conn.run_sync(migrate_schema)
 
+        # Auto-seed initial vacancies on fresh cloud deployments (e.g. Render ephemeral instances)
+        def seed_initial_jobs(sync_conn):
+            try:
+                count = sync_conn.execute(text("SELECT COUNT(*) FROM jobs;")).scalar()
+                if count == 0:
+                    seed_path = os.path.join(BACKEND_DIR, "data", "seed_jobs.json")
+                    if os.path.exists(seed_path):
+                        import json
+                        from models.job import Job
+                        with open(seed_path, "r", encoding="utf-8") as f:
+                            jobs_data = json.load(f)
+                        if jobs_data:
+                            sync_conn.execute(Job.__table__.insert(), jobs_data)
+            except Exception:
+                pass
+        await conn.run_sync(seed_initial_jobs)
+
 async def close() -> None:
     await engine.dispose()
 
