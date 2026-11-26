@@ -72,6 +72,8 @@ app.include_router(preferences.router)
 app.include_router(dashboard.router)
 
 # Health check endpoints
+@app.get("/")
+@app.head("/")
 @app.get("/health")
 @app.get("/api/health")
 async def health_check():
@@ -80,4 +82,5 @@ async def health_check():
         "service": "AI Job Search Agent API",
         "version": "1.0.0",
         "database": "connected",
+        "docs": "/docs",
     }

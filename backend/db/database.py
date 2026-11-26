@@ -70,21 +70,31 @@ async def init() -> None:
                 pass
         await conn.run_sync(migrate_schema)
 
-        # Auto-seed initial vacancies on fresh cloud deployments (e.g. Render ephemeral instances)
+        # Auto-seed initial companies & vacancies on fresh cloud deployments (e.g. Render ephemeral instances)
         def seed_initial_jobs(sync_conn):
+            import json
+            import logging
+            logger = logging.getLogger("db.seed")
             try:
-                count = sync_conn.execute(text("SELECT COUNT(*) FROM jobs;")).scalar()
-                if count == 0:
-                    seed_path = os.path.join(BACKEND_DIR, "data", "seed_jobs.json")
-                    if os.path.exists(seed_path):
-                        import json
-                        from models.job import Job
-                        with open(seed_path, "r", encoding="utf-8") as f:
-                            jobs_data = json.load(f)
-                        if jobs_data:
-                            sync_conn.execute(Job.__table__.insert(), jobs_data)
-            except Exception:
-                pass
+                seed_path = os.path.join(BACKEND_DIR, "data", "seed_data.json")
+                if not os.path.exists(seed_path):
+                    return
+                with open(seed_path, "r", encoding="utf-8") as f:
+                    seed = json.load(f)
+
+                from models.source import Company
+                from models.canonical_job import CanonicalJob
+                from models.job import Job
+
+                if sync_conn.execute(text("SELECT COUNT(*) FROM companies;")).scalar() == 0 and seed.get("companies"):
+                    sync_conn.execute(Company.__table__.insert(), seed["companies"])
+                if sync_conn.execute(text("SELECT COUNT(*) FROM canonical_jobs;")).scalar() == 0 and seed.get("canonical_jobs"):
+                    sync_conn.execute(CanonicalJob.__table__.insert(), seed["canonical_jobs"])
+                if sync_conn.execute(text("SELECT COUNT(*) FROM jobs;")).scalar() == 0 and seed.get("jobs"):
+                    sync_conn.execute(Job.__table__.insert(), seed["jobs"])
+                logger.info("Seeded initial companies & canonical jobs from seed_data.json")
+            except Exception as exc:
+                logger.warning(f"Initial data seeding skipped or failed: {exc}")
         await conn.run_sync(seed_initial_jobs)
 
 async def close() -> None:
